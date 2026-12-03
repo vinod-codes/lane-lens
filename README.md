@@ -37,3 +37,63 @@ python scripts/predict.py "Digital Marketing Executive" --company Practo --locat
 ```
 
 Run `python scripts/predict.py --interactive` to keep typing titles until you type `quit`. Python 3.12 with scikit-learn 1.9.1, pandas, numpy. No extra packages needed.
+
+## Features
+
+| Feature | What it does |
+|---|---|
+| Keyword lane rule | Transparent labelling in `build_dataset.py` — Support-IT checked before Software-IT, so "Support Engineer" is not mislabelled |
+| TF-IDF on title + company + location | Words and word pairs that appear in many postings count less; rare distinctive words count more |
+| Logistic regression, balanced classes | Stops the small Support-IT class (104 rows) from being ignored |
+| Rebuildable dataset | `build_dataset.py` turns the raw tracker export into the labelled CSV, deduplicated |
+| Ranked probabilities | `predict.py` shows every lane's score, not just the winner, so a close call is visible |
+| CLI + interactive mode | One title from the command line, or a typing loop |
+
+## Example output
+
+Real predictions from the trained model (verified by running it):
+
+| Title | Predicted lane | Confidence |
+|---|---|---|
+| Digital Marketing Executive (Practo, Bengaluru) | Marketing | 99.6% |
+| Junior DevOps Engineer | Software-IT | 97.0% |
+| Customer Support Associate | Support-IT | 95.6% |
+| Influencer Marketing Manager | Marketing | 95.0% |
+| Workday Integration Consultant | Other | 74.4% |
+| Product Manager | Other | 43.9% (Marketing close behind at 37.8%) |
+
+## Results (measured, 3 Dec 2026)
+
+Stratified 80/20 train/test split (`random_state=42`): 2,092 train rows, 523 test rows.
+
+**Overall accuracy on the held-out test set: 0.9522 (95.2%).** Remember what that means: 95% at reproducing the keyword rule, not at judging real jobs.
+
+| Lane | Precision | Recall | F1 | Test rows |
+|---|---|---|---|---|
+| Marketing | 0.987 | 0.963 | 0.975 | 161 |
+| Software-IT | 0.964 | 0.960 | 0.962 | 253 |
+| Support-IT | 1.000 | 1.000 | 1.000 | 21 |
+| Other | 0.849 | 0.898 | 0.873 | 88 |
+| Macro avg | 0.950 | 0.955 | 0.953 | 523 |
+
+Confusion matrix (rows = true lane, columns = predicted; order Marketing, Software-IT, Support-IT, Other):
+
+```text
+[[155   2   0   4]
+ [  0 243   0  10]
+ [  0   0  21   0]
+ [  2   7   0  79]]
+```
+
+10 real Software-IT postings were called "Other", and 7 real "Other" postings were called Software-IT — the boundary between those two is the weakest. Support-IT was perfect on the test set, but that is only 21 rows, so do not over-trust it.
+
+## Data
+
+`data/job_lanes.csv` — 2,615 rows: `title, company, location, lane`. Source: my Google Sheets job-application tracker, tab "Applications" (3,476 rows read in December 2026). 659 were blank rows, 202 were exact duplicate postings, leaving 2,615 unique postings. **Privacy:** only company, role title, location, platform and date were used. No emails, phone numbers or personal data. The raw tracker export is kept in `data/raw_chunks/` (JSON, fetched via the Sheets API).
+
+| Lane | Rows |
+|---|---|
+| Software-IT | 1,265 |
+| Marketing | 807 |
+| Other | 439 |
+| Support-IT | 104 |
