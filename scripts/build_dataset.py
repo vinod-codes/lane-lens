@@ -43,7 +43,7 @@ MARKETING = [
     "marketing", "copywriter", "copy writer", "content writer",
     "social media manager", "community", "creative", "graphic design",
     "video editor", "content creator", "public relations", "pr executive",
-    "advertis", "campaign", "growth hacker", "growth",
+    "advertising", "campaign", "growth hacker", "growth",
 ]
 SUPPORT_IT = [
     "support", "service desk", "technical support", "helpdesk", "help desk",
@@ -79,8 +79,22 @@ def label_title(title: str) -> str:
 
 
 def main():
+    chunks = sorted(RAW_DIR.glob("chunk_*.json"))
+    if not chunks:
+        # Fresh clone: the raw tracker exports are private working
+        # files and are not committed. The derived dataset
+        # (data/job_lanes.csv) IS committed, so training works
+        # without this step; rebuilding needs a fresh export of the
+        # tracker sheet saved as data/raw_chunks/chunk_*.json.
+        print(f"No raw chunks found in {RAW_DIR}.")
+        print("Nothing to rebuild — data/job_lanes.csv is committed and")
+        print("scripts/train.py works from it directly. To rebuild the")
+        print("dataset, export the tracker sheet (Applications tab,")
+        print("columns A:F) as JSON chunks into data/raw_chunks/ first.")
+        return
+
     frames = []
-    for chunk in sorted(RAW_DIR.glob("chunk_*.json")):
+    for chunk in chunks:
         payload = json.loads(chunk.read_text())
         rows = payload.get("values", [])
         # Rows are ragged (a missing job link shortens the row) — pad to 6 cols.
@@ -102,6 +116,12 @@ def main():
     before = len(raw)
     raw = raw.drop_duplicates(subset=["company", "role", "location"])
     print(f"Dropped {before - len(raw)} exact duplicate (company, role, location) rows")
+
+    # Mentor/coaching titles are excluded from the dataset by policy:
+    # they describe teaching roles, not the job lanes this tool sorts.
+    before = len(raw)
+    raw = raw[~raw["role"].str.contains(r"\bmentor\b", case=False, regex=True)]
+    print(f"Dropped {before - len(raw)} mentor/coaching titles (excluded by policy)")
 
     raw["lane"] = raw["role"].apply(label_title)
 
