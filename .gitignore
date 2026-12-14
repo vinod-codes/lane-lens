@@ -4,3 +4,11 @@ venv/
 *.pyc
 *.db
 *.joblib
+# Raw tracker exports stay local (private working files);
+# the derived data/job_lanes.csv is committed instead.
+data/raw_chunks/
+
+# Secrets / environment (never commit real credentials)
+.env
+.env.*
+!.env.example
